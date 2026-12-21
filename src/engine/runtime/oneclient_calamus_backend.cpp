@@ -8,7 +8,6 @@ namespace {
 
 const char *const kRuntimeName = "OneClient";
 const char *const kRuntimeVersion = "1.8.9";
-const char *const kNamespace = "Calamus intermediary";
 
 const FieldSpec kFields[] = {
     {"net/minecraft/client/Minecraft", "f_28396371", "Lnet/minecraft/unmapped/C_57778754;", RuntimeCapability::player, true},
@@ -150,6 +149,11 @@ bool OneClientCalamusBackend::resolve(JNIEnv *env, jobject loader, jmethodID loa
 }
 
 bool OneClientCalamusBackend::install_hooks() {
+    if (lifecycle_ != RuntimeLifecycle::ready) {
+        fail("hook boundary requested before mappings were ready", "lifecycle");
+        return false;
+    }
+    if (hooks_installed_) return true;
     lifecycle_ = RuntimeLifecycle::installing_hooks;
     diagnostics_.lifecycle = lifecycle_;
     hooks_installed_ = true;
@@ -176,12 +180,13 @@ bool OneClientCalamusBackend::reload(JNIEnv *env, jobject loader, jmethodID load
     return resolve(env, loader, load_class) && install_hooks();
 }
 
-bool OneClientCalamusBackend::stop() {
+bool OneClientCalamusBackend::stop(JNIEnv *env) {
     lifecycle_ = RuntimeLifecycle::stopping;
     diagnostics_.lifecycle = lifecycle_;
     accepting_callbacks_ = false;
     if (diagnostics_.callbacks_in_flight != 0) return false;
     hooks_installed_ = false;
+    if (env) clear_references(env);
     lifecycle_ = RuntimeLifecycle::stopped;
     diagnostics_.lifecycle = lifecycle_;
     return true;
@@ -216,12 +221,28 @@ void OneClientCalamusBackend::leave_callback() {
     if (diagnostics_.callbacks_in_flight) --diagnostics_.callbacks_in_flight;
 }
 
-void OneClientCalamusBackend::tick_begin() { if (enter_callback() && callbacks_.on_tick_begin) callbacks_.on_tick_begin(); }
-void OneClientCalamusBackend::tick_end() { if (callbacks_.on_tick_end) callbacks_.on_tick_end(); leave_callback(); }
-void OneClientCalamusBackend::render_begin(float pt, long long time, int width, int height) {
-    if (enter_callback() && callbacks_.on_render_begin) callbacks_.on_render_begin(pt, time, width, height);
+void OneClientCalamusBackend::tick_begin() {
+    if (!enter_callback()) return;
+    ++tick_callback_depth_;
+    if (callbacks_.on_tick_begin) callbacks_.on_tick_begin();
 }
-void OneClientCalamusBackend::render_end() { if (callbacks_.on_render_end) callbacks_.on_render_end(); leave_callback(); }
+void OneClientCalamusBackend::tick_end() {
+    if (!tick_callback_depth_) return;
+    --tick_callback_depth_;
+    if (callbacks_.on_tick_end) callbacks_.on_tick_end();
+    leave_callback();
+}
+void OneClientCalamusBackend::render_begin(float pt, long long time, int width, int height) {
+    if (!enter_callback()) return;
+    ++render_callback_depth_;
+    if (callbacks_.on_render_begin) callbacks_.on_render_begin(pt, time, width, height);
+}
+void OneClientCalamusBackend::render_end() {
+    if (!render_callback_depth_) return;
+    --render_callback_depth_;
+    if (callbacks_.on_render_end) callbacks_.on_render_end();
+    leave_callback();
+}
 void OneClientCalamusBackend::mouse(int dx, int dy, int focused, int cursor_owned) {
     if (enter_callback() && callbacks_.on_mouse) callbacks_.on_mouse(dx, dy, focused, cursor_owned);
     leave_callback();

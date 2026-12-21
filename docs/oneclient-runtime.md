@@ -37,6 +37,12 @@ ctest --test-dir build\oneclient --output-on-failure
 
 The built DLL is `build\oneclient\slinky.dll`. The build fails when a required runtime mapping is absent.
 
+At startup, the legacy JIds table is initialized first, then the dedicated backend resolves all 14 Calamus
+fields/methods before module state or Java hooks are enabled. The existing `SlinkyHooks13` transformer remains
+the single ingress for module tick, input, GUI, packet, and render events; the backend lifecycle does not add a
+second transformer or duplicate those events. On teardown it rejects new callbacks, removes the hook boundary,
+waits for in-flight callbacks to drain, and releases its class references.
+
 ## Injection and unload safety
 
 The existing injector remains the owner of process injection. Confirm the target is the x64 OneClient Java process and do not inject twice. The Windows injector checks the target's loaded modules first, and the DLL has a process-local instance guard as a second line of defense, so a repeated or renamed-DLL injection is rejected before a second set of JVMTI/class hooks can be installed. The backend does not call JNI from `DllMain`; worker threads obtain their own `JNIEnv*`, attach as daemon threads only when needed, and detach only if they attached themselves.

@@ -13,7 +13,7 @@ public:
     bool install_hooks();
     bool remove_hooks();
     bool reload(JNIEnv *env, jobject loader, jmethodID load_class);
-    bool stop();
+    bool stop(JNIEnv *env = nullptr);
     RuntimeDiagnostics diagnostics() const;
 
     bool enter_callback();
@@ -60,6 +60,8 @@ private:
     bool hooks_installed_;
     bool accepting_callbacks_;
     bool initialized_;
+    unsigned tick_callback_depth_;
+    unsigned render_callback_depth_;
 };
 
 extern "C" OneClientCalamusBackend *oneclient_calamus_backend();

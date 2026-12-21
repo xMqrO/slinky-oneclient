@@ -9,6 +9,8 @@
 #include "slinky/engine.h"
 #include "slinky/jids.h"
 #include "slinky/platform.h"
+#include "../runtime/calamus/calamus_runtime_translation.hpp"
+#include "../runtime/oneclient_calamus_backend.hpp"
 #include <stdarg.h>
 
 // ---- state created here (the data_* globals of the image; all read elsewhere) ----
@@ -140,6 +142,8 @@ static void detach(bool attached) {
 // disarm on a re-fetched environment does nothing and RetransformClasses fails with
 // JVMTI_ERROR_MUST_POSSESS_CAPABILITY (99). The original keeps one environment; reuse the cached one.
 static void **g_jvmti;
+static OneClientCalamusBackend *g_oneclient_backend;
+enum { ERR_ONECLIENT_RUNTIME = 0x7d6 };
 static int hooks_set(JNIEnv *env, bool enable) {
     void **jvmti;
     int err;
@@ -231,6 +235,25 @@ static int setup(JNIEnv *env) {
     Jvm jvm = {ids, env};
     jobject game_loader = (jobject)((char *)ids + 0x10);
 
+    // The legacy JIds bootstrap remains the source of the broad client table. Once Calamus has been
+    // positively identified, resolve the dedicated OneClient contract before modules or Java hooks start.
+    // The existing SlinkyHooks13 transformer stays the single bytecode ingress; this backend does not
+    // install a second hook set (which would duplicate ticks and input).
+    if (oneclient_calamus_is_active()) {
+        g_oneclient_backend = oneclient_calamus_backend();
+        struct GameLoaderRef { jobject loader; jmethodID loadClass; };
+        GameLoaderRef *loader = (GameLoaderRef *)((char *)ids + 0x10);
+        if (!g_oneclient_backend->resolve(env, loader->loader, loader->loadClass)) {
+            RuntimeDiagnostics d = g_oneclient_backend->diagnostics();
+            slinky_logf("oneclient: backend mapping resolution failed: %s (%s)",
+                        d.last_jni_error ? d.last_jni_error : "unknown",
+                        d.last_missing_mapping ? d.last_missing_mapping : "unknown");
+            return ERR_ONECLIENT_RUNTIME;
+        }
+        slinky_logf("oneclient: backend mappings ready (%s %s)",
+                    g_oneclient_backend->runtime_name(), g_oneclient_backend->runtime_version());
+    }
+
     // 2. state the frame code and the input handler read
     if ((err = create_module_manager(java_natives_world_module_manager, set_module_bind))) return err;           // module manager, key-bind setter = set_module_bind
     // Freeze the static setting values as the module defaults before any saved settings are loaded: the
@@ -258,7 +281,12 @@ static int setup(JNIEnv *env) {
 
     // 3. Java side: the netty packet tap, then the hooks that make the game call into the client
     if ((err = install_packet_channel(&jvm, game_loader, &init_slinkychannelhandler_class_constructor, (void *)on_packet_local))) return err;
-    return hooks_set(env, true);
+    if ((err = hooks_set(env, true))) return err;
+    if (g_oneclient_backend && !g_oneclient_backend->install_hooks()) {
+        slinky_logf("oneclient: backend hook boundary could not be enabled");
+        return ERR_ONECLIENT_RUNTIME;
+    }
+    return 0;
 }
 
 // Entry of the start-up thread. Returns 0 or the error that stopped it (reported; the caller then unloads).
@@ -310,6 +338,11 @@ extern "C" int slinky_teardown(void) {
         set_java_hooks(env, 0);
     }
     if (env) {
+        if (g_oneclient_backend) {
+            g_oneclient_backend->remove_hooks();
+            g_oneclient_backend->stop(env);
+            g_oneclient_backend = 0;
+        }
         if (init_slinkychannelhandler_class_constructor.cls) release_packet_channel(env, &init_slinkychannelhandler_class_constructor.cls);
         if (java_natives_world_cached_jni_ids) release_jni_ids(java_natives_world_cached_jni_ids, env);
     }
