@@ -67,6 +67,73 @@ bool copy_descriptor(const char *input, char *output, unsigned size) {
     return true;
 }
 
+void copy_text(const char *input, char *output, unsigned size) {
+    if (!output || !size) return;
+    unsigned i = 0;
+    if (input) {
+        for (; input[i] && i + 1 < size; ++i) output[i] = input[i];
+    }
+    output[i] = 0;
+}
+
+int legacy_class_id(const char *owner) {
+    if (!owner) return -1;
+    char normalized[256];
+    normalize(owner, normalized, sizeof(normalized));
+    for (uint32_t i = 0; i < opendrip::kLegacyClassCount; ++i) {
+        const auto &row = opendrip::kLegacyClasses[i];
+        if (same(normalized, row.notch) || same(normalized, row.mcp)) return static_cast<int>(i);
+    }
+    return -1;
+}
+
+bool translate_hook_member(const char *owner, const char *name, const char *desc, int kind,
+                           char *name_out, unsigned name_size, char *desc_out, unsigned desc_size) {
+    const bool method = kind == 1 || kind == 2;
+    const char *runtime_owner = class_target(owner);
+    if (method) {
+        auto set_method = [&](const char *runtime_name, const char *runtime_desc) {
+            copy_text(runtime_name, name_out, name_size);
+            copy_text(runtime_desc, desc_out, desc_size);
+            return true;
+        };
+        if (same(runtime_owner, "net/minecraft/unmapped/C_34399650") && same(name, "func_72939_s"))
+            return set_method("m_77531466", "()V");
+        if (same(runtime_owner, "net/minecraft/unmapped/C_71252617")) {
+            if (same(name, "func_177070_b"))
+                return set_method("m_88630402", "(Lnet/minecraft/unmapped/C_74425583;)Z");
+            if (same(name, "func_76986_a"))
+                return set_method("m_91367739", "(Lnet/minecraft/unmapped/C_74425583;DDDFF)V");
+        }
+        if (same(runtime_owner, "net/minecraft/unmapped/C_34859172") && same(name, "func_76986_a"))
+            return set_method("m_69546567", "(Lnet/minecraft/unmapped/C_23527099;DDDFF)V");
+        if (same(runtime_owner, "net/minecraft/unmapped/C_74425583") && same(name, "func_70060_a"))
+            return set_method("m_52468627", "(FFF)V");
+    }
+    const auto *rows = method ? opendrip::kLegacyMethods : opendrip::kLegacyFields;
+    const auto *names = method ? opendrip::kCalamusMethodNames : opendrip::kCalamusFieldNames;
+    const auto *descs = method ? opendrip::kCalamusMethodDescs : opendrip::kCalamusFieldDescs;
+    const auto *offsets = method ? opendrip::kLegacyMethodOffsets : opendrip::kLegacyFieldOffsets;
+    const int id = legacy_class_id(owner);
+    if (id < 0 || !name || !desc) return false;
+
+    char translated_desc[1024];
+    if (!copy_descriptor(desc, translated_desc, sizeof(translated_desc))) return false;
+    for (uint32_t i = offsets[id]; i < offsets[id + 1]; ++i) {
+        const auto &row = rows[i];
+        if (!same(name, row.notch) && !same(name, row.mcp) && !same(name, row.srg)) continue;
+        if (!same(desc, row.desc) && !same(translated_desc, row.desc) && !same(desc, descs[i])) continue;
+        const char *mapped_name = names[i];
+        const char *mapped_desc = descs[i];
+        if (!mapped_name || !*mapped_name) mapped_name = row.mcp && *row.mcp ? row.mcp : name;
+        if (!mapped_desc || !*mapped_desc) mapped_desc = translated_desc;
+        copy_text(mapped_name, name_out, name_size);
+        copy_text(mapped_desc, desc_out, desc_size);
+        return true;
+    }
+    return false;
+}
+
 bool owner_class(JNIEnv *env, jclass owner, char *out, unsigned size) {
     if (!env || !owner || !out || !size) return false;
     jclass class_class = (*env)->FindClass(env, "java/lang/Class");
@@ -401,6 +468,20 @@ extern "C" int oneclient_calamus_is_active() { return active ? 1 : 0; }
 extern "C" void oneclient_calamus_set_display_methods(int value) { display_methods = value != 0; }
 extern "C" int oneclient_calamus_display_methods() { return display_methods ? 1 : 0; }
 extern "C" const char *oneclient_calamus_class_name(const char *name) { return class_target(name); }
+extern "C" int oneclient_calamus_translate_hook(const char *owner, const char *name, const char *desc, int kind,
+                                                 char *owner_out, unsigned owner_size,
+                                                 char *name_out, unsigned name_size,
+                                                 char *desc_out, unsigned desc_size) {
+    if (!active || !owner || !name || !desc || !owner_out || !name_out || !desc_out || !owner_size || !name_size || !desc_size)
+        return 0;
+    copy_text(class_target(owner), owner_out, owner_size);
+    if (!copy_descriptor(desc, desc_out, desc_size)) {
+        copy_text(desc, desc_out, desc_size);
+    }
+    copy_text(name, name_out, name_size);
+    translate_hook_member(owner, name, desc, kind, name_out, name_size, desc_out, desc_size);
+    return 1;
+}
 extern "C" jfieldID oneclient_calamus_get_field_id(JNIEnv *env, jclass owner, const char *name, const char *desc) {
     return static_cast<jfieldID>(lookup<false, false>(env, owner, name, desc));
 }

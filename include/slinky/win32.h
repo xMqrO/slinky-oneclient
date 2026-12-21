@@ -50,6 +50,7 @@ __declspec(dllimport) BOOL WINAPI CreateDirectoryW(const wchar_t *path, void *se
 __declspec(dllimport) BOOL WINAPI DeleteFileW(const wchar_t *path);
 __declspec(dllimport) HANDLE WINAPI CreateFileW(const wchar_t *path, DWORD access, DWORD share, void *security,
                                                 DWORD disposition, DWORD flags, HANDLE templ);
+__declspec(dllimport) HANDLE WINAPI CreateMutexW(void *security, BOOL initial_owner, const wchar_t *name);
 __declspec(dllimport) DWORD WINAPI GetFileSize(HANDLE h, DWORD *high);
 __declspec(dllimport) BOOL WINAPI ReadFile(HANDLE h, void *buf, DWORD n, DWORD *done, void *overlapped);
 __declspec(dllimport) BOOL WINAPI WriteFile(HANDLE h, const void *buf, DWORD n, DWORD *done, void *overlapped);

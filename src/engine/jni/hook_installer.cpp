@@ -5,6 +5,7 @@
 #include "slinky/engine.h"
 #include "slinky/jnienv.h"
 #include "slinky/jids.h"
+#include "../runtime/calamus/calamus_runtime_translation.hpp"
 FN(void *, libc_memcpy_alt, (void *dest, const void *src, unsigned long long n));
 extern "C" void slinky_logf(const char *fmt, ...);
 static inline const char *cs(const void *p) { return p ? (const char *)p : "?"; }
@@ -58,6 +59,20 @@ static MHook g_natives[9][6];
 static MethodPat g_pats[9][3];
 static HookEnt g_ents[32];
 static unsigned long long g_nents;
+static char g_hook_ent_text[32][3][1024];
+static char g_hook_pat_text[9][3][2][1024];
+
+static const char *const g_legacy_hook_classes[9] = {
+    "net/minecraft/client/Minecraft",
+    "net/minecraft/client/renderer/EntityRenderer",
+    "net/minecraft/client/renderer/entity/RenderManager",
+    "net/minecraft/client/renderer/entity/RendererLivingEntity",
+    "net/minecraft/client/renderer/entity/RenderPlayer",
+    "net/minecraft/client/multiplayer/NetHandlerPlayClient",
+    "net/minecraft/client/multiplayer/WorldClient",
+    "net/minecraft/entity/Entity",
+    "net/minecraft/entity/EntityLivingBase",
+};
 
 // The original installer assembled parts of this table at run time from the JIds method name /
 // signature slots (RendererLivingEntity/RenderPlayer doRender + canRenderName): tools/gen_hooks.py
@@ -80,6 +95,8 @@ static const char *hook_string(JIds *ids, const char *s) {
 
 static void build_records(JIds *ids, const HookedClass *tab) {
     g_nents = 0;
+    __builtin_memset(g_hook_ent_text, 0, sizeof(g_hook_ent_text));
+    __builtin_memset(g_hook_pat_text, 0, sizeof(g_hook_pat_text));
     for (int c = 0; c < 9; c++) {
         const HookedClass &hc = tab[c];
         HookRec &rec = hooked_class_minecraft[c];
@@ -89,10 +106,37 @@ static void build_records(JIds *ids, const HookedClass *tab) {
             HookEnt *first = &g_ents[g_nents];
             for (int s = 0; s < meth.nsites; s++) {
                 const Site &site = meth.sites[s];
-                g_ents[g_nents++] = HookEnt{hook_string(ids, site.owner), hook_string(ids, site.name), hook_string(ids, site.desc), site.kind, &g_natives[c][site.native].ref};
+                const char *owner = hook_string(ids, site.owner);
+                const char *name = hook_string(ids, site.name);
+                const char *desc = hook_string(ids, site.desc);
+                char *owner_out = g_hook_ent_text[g_nents][0];
+                char *name_out = g_hook_ent_text[g_nents][1];
+                char *desc_out = g_hook_ent_text[g_nents][2];
+                if (oneclient_calamus_translate_hook(owner, name, desc, site.kind,
+                                                     owner_out, sizeof(g_hook_ent_text[0][0]),
+                                                     name_out, sizeof(g_hook_ent_text[0][1]),
+                                                     desc_out, sizeof(g_hook_ent_text[0][2]))) {
+                    owner = owner_out;
+                    name = name_out;
+                    desc = desc_out;
+                }
+                g_ents[g_nents++] = HookEnt{owner, name, desc, site.kind, &g_natives[c][site.native].ref};
             }
             const char *any = (const char *)-1;
-            g_pats[c][m] = MethodPat{meth.name ? hook_string(ids, meth.name) : any, meth.desc ? hook_string(ids, meth.desc) : any, first,
+            const char *pattern_name = meth.name ? hook_string(ids, meth.name) : any;
+            const char *pattern_desc = meth.desc ? hook_string(ids, meth.desc) : any;
+            if (pattern_name != any && pattern_desc != any) {
+                char *name_out = g_hook_pat_text[c][m][0];
+                char *desc_out = g_hook_pat_text[c][m][1];
+                if (oneclient_calamus_translate_hook(g_legacy_hook_classes[c], pattern_name, pattern_desc, INVOKE_VIRTUAL,
+                                                     g_hook_pat_text[c][m][0], sizeof(g_hook_pat_text[0][0][0]),
+                                                     name_out, sizeof(g_hook_pat_text[0][0][0]),
+                                                     desc_out, sizeof(g_hook_pat_text[0][0][1]))) {
+                    pattern_name = name_out;
+                    pattern_desc = desc_out;
+                }
+            }
+            g_pats[c][m] = MethodPat{pattern_name, pattern_desc, first,
                                      (unsigned long long)meth.nsites};
         }
         rec = HookRec{ids->*hc.cls, g_natives[c], (unsigned long long)hc.nnatives, g_pats[c], (unsigned long long)hc.nmethods};

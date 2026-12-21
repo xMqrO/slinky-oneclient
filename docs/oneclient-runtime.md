@@ -39,6 +39,6 @@ The built DLL is `build\oneclient\slinky.dll`. The build fails when a required r
 
 ## Injection and unload safety
 
-The existing injector remains the owner of process injection. Do not inject twice. Confirm the target is the x64 OneClient Java process and that `slinky.dll` is not already loaded. The backend does not call JNI from `DllMain`; worker threads obtain their own `JNIEnv*`, attach as daemon threads only when needed, and detach only if they attached themselves.
+The existing injector remains the owner of process injection. Confirm the target is the x64 OneClient Java process and do not inject twice. The Windows injector checks the target's loaded modules first, and the DLL has a process-local instance guard as a second line of defense, so a repeated or renamed-DLL injection is rejected before a second set of JVMTI/class hooks can be installed. The backend does not call JNI from `DllMain`; worker threads obtain their own `JNIEnv*`, attach as daemon threads only when needed, and detach only if they attached themselves.
 
 The backend rejects callback entry after stop/reload begins and reports callbacks still in flight. A real runtime unload should only proceed after that count reaches zero. No live PrismLauncher injection test was run in this build environment, so READY, HUD, GL-state restoration, repeated unload, and post-unload Minecraft responsiveness remain integration-test items rather than claimed results.

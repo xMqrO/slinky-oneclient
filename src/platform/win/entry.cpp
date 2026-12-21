@@ -5,6 +5,35 @@
 
 extern "C" void start_unload_thread(HMODULE self);   // protected/input.cpp: unload thread (teardown, then FreeLibraryAndExitThread)
 
+static HANDLE g_process_instance_mutex;
+
+static bool acquire_process_instance() {
+    // The injector accepts arbitrary DLL paths, so Windows' normal module-name
+    // de-duplication is not enough: every copied/renamed DLL would install a
+    // second set of JVMTI and bytecode hooks. Scope the guard to this JVM so
+    // separate Minecraft instances can still run their own Slinky client.
+    wchar_t name[64] = L"Local\\OpenSlinky-";
+    unsigned pos = (unsigned)(sizeof(L"Local\\OpenSlinky-") / sizeof(wchar_t) - 1);
+    DWORD pid = GetCurrentProcessId();
+    wchar_t digits[16];
+    unsigned n = 0;
+    do {
+        digits[n++] = (wchar_t)(L'0' + pid % 10);
+        pid /= 10;
+    } while (pid && n < sizeof(digits) / sizeof(digits[0]));
+    while (n) name[pos++] = digits[--n];
+    name[pos] = 0;
+
+    g_process_instance_mutex = CreateMutexW(0, 0, name);
+    if (!g_process_instance_mutex) return false;
+    if (GetLastError() == ERROR_ALREADY_EXISTS) {
+        CloseHandle(g_process_instance_mutex);
+        g_process_instance_mutex = 0;
+        return false;
+    }
+    return true;
+}
+
 static DWORD start_thread(LPVOID self) {
     if (slinky_setup(self)) start_unload_thread((HMODULE)self);   // failed: report was printed, take the DLL out again
     return 0;
@@ -12,8 +41,12 @@ static DWORD start_thread(LPVOID self) {
 
 extern "C" BOOL WINAPI DllMain(HINSTANCE self, DWORD reason, void *) {
     if (reason == 1 /* DLL_PROCESS_ATTACH */) {
+        if (!acquire_process_instance()) return 0;
         DisableThreadLibraryCalls(self);
         CloseHandle(CreateThread(0, 0, start_thread, self, 0, 0));
+    } else if (reason == 0 /* DLL_PROCESS_DETACH */ && g_process_instance_mutex) {
+        CloseHandle(g_process_instance_mutex);
+        g_process_instance_mutex = 0;
     }
     return 1;
 }

@@ -38,6 +38,27 @@ std::string lower(std::string text) {
     return text;
 }
 
+bool has_slinky_module(DWORD pid) {
+    HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE | TH32CS_SNAPMODULE32, pid);
+    if (snapshot == INVALID_HANDLE_VALUE) return false;
+
+    bool found = false;
+    MODULEENTRY32W entry{};
+    entry.dwSize = sizeof entry;
+    if (Module32FirstW(snapshot, &entry)) {
+        do {
+            std::string module = lower(narrow(entry.szModule));
+            std::string path = lower(narrow(entry.szExePath));
+            if (module.find("slinky") != std::string::npos || path.find("\\slinky") != std::string::npos) {
+                found = true;
+                break;
+            }
+        } while (Module32NextW(snapshot, &entry));
+    }
+    CloseHandle(snapshot);
+    return found;
+}
+
 std::string process_name(DWORD pid) {
     HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
     if (!process) return {};
@@ -137,6 +158,11 @@ bool FindTarget(const std::string &target, Process &out, std::string &error) {
 }
 
 bool Inject(unsigned long pid, const std::string &library, const LogFn &log) {
+    if (has_slinky_module((DWORD)pid)) {
+        log("a Slinky client is already loaded in the target; refusing a second injection");
+        return false;
+    }
+
     std::wstring wide_library = widen(library);
 
     DWORD full_size = GetFullPathNameW(wide_library.c_str(), 0, nullptr, nullptr);
