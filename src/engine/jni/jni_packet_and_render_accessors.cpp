@@ -1,6 +1,7 @@
 // JNI: render-manager accessors (camera fields).
 // cflags: /Ob1 /clang:-fno-slp-vectorize
 #include "slinky/engine.h"
+#include "../runtime/calamus/calamus_runtime_translation.hpp"
 #include "slinky/jcall.h"
 struct Rot { float yaw, pitch; };
 struct Vec3 { double x, y, z; };
@@ -73,18 +74,22 @@ extern "C" void java_set_potion_effect_duration(Jvm *jvm, void *potion_effect, i
 }
 
 extern "C" jint java_get_static_display_width(Jvm *jvm) {
+    if (oneclient_calamus_display_methods()) return JCALLN(jvm, CallStaticIntMethod, ids->Display, ids->Display_width);
     return JCALL(jvm, GetStaticIntField, ids->Display, ids->Display_width);
 }
 
 extern "C" jint java_get_static_display_height(Jvm *jvm) {
+    if (oneclient_calamus_display_methods()) return JCALLN(jvm, CallStaticIntMethod, ids->Display, ids->Display_height);
     return JCALL(jvm, GetStaticIntField, ids->Display, ids->Display_height);
 }
 
 extern "C" jint display_width(Jvm *jvm) {
+    if (oneclient_calamus_display_methods()) return JCALLN(jvm, CallStaticIntMethod, ids->Display, ids->Display_framebufferWidth);
     return JCALL(jvm, GetStaticIntField, ids->Display, ids->Display_framebufferWidth);
 }
 
 extern "C" jint display_height(Jvm *jvm) {
+    if (oneclient_calamus_display_methods()) return JCALLN(jvm, CallStaticIntMethod, ids->Display, ids->Display_framebufferHeight);
     return JCALL(jvm, GetStaticIntField, ids->Display, ids->Display_framebufferHeight);
 }
 

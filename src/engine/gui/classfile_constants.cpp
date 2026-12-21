@@ -1,6 +1,7 @@
 // 0x1f000: class-file constant pool getters (single exit, like the original)
 #include "slinky/engine.h"
 #include "slinky/classfile.h"
+#include "../runtime/calamus/calamus_runtime_translation.hpp"
 // CONSTANT_Utf8
 extern "C" __attribute__((noinline)) int constant_utf8(CP *constant_pool, unsigned short idx, Utf8 *out) {
     const unsigned char *end, *lim;
@@ -179,6 +180,12 @@ struct Mapping { int player; int names; unsigned char padding_08; };   // player
 extern "C" int fill_jni_ids(Mapping *out, jobject loader, JNIEnv *env) {
     jclass mc = find_class(loader, env, str_net_minecraft_client_minecraft_in_classfile_constants);   // net.minecraft.client.Minecraft
     if (mc) {
+        if ((*env)->GetFieldID(env, mc, "f_28396371", "Lnet/minecraft/unmapped/C_57778754;")) {
+            oneclient_calamus_set_active(1);
+            *(long long *)out = 0x200000001ll;
+            return 0;
+        }
+        (*env)->ExceptionClear(env);
         if ((*env)->GetFieldID(env, mc, str_field_71439_g_in_classfile_constants, str_lnet_minecraft_client_entity_e_in_classfile_constants)) { *(long long *)out = 0x200000000ll; return 0; }
         (*env)->ExceptionClear(env);
         if ((*env)->GetFieldID(env, mc, str_field_71439_g_in_classfile_constants, str_lnet_minecraft_client_entity_e_in_classfile_constants_a)) { *(long long *)out = 0x200000001ll; return 0; }
@@ -236,9 +243,22 @@ extern "C" int find_game_class_loader(LoaderRef *out, JNIEnv *env) {
     jmethodID gccl = (*env)->GetMethodID(env, T, str_getcontextclassloader, str_ljava_lang_classloader);
     if (!gccl) return 0x7d0;
     jobject loader = (*env)->CallObjectMethod(env, th, gccl);
+    if ((*env)->ExceptionCheck(env) || !loader) {
+        if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+        return 0x7d4;
+    }
     jclass lc = (*env)->GetObjectClass(env, loader);
     jmethodID load = (*env)->GetMethodID(env, lc, str_loadclass, str_ljava_lang_string_ljava_lang_c);
-    if (!load) return 0x7d4;
+    if (!load) {
+        if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+        jclass class_loader = (*env)->FindClass(env, "java/lang/ClassLoader");
+        if (class_loader) load = (*env)->GetMethodID(env, class_loader, str_loadclass, str_ljava_lang_string_ljava_lang_c);
+        if (class_loader) (*env)->DeleteLocalRef(env, class_loader);
+        if (!load) {
+            if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+            return 0x7d4;
+        }
+    }
     jobject ref = (*env)->NewGlobalRef(env, loader);
     if (!ref) return 0x7d5;
     out->loader = ref;
@@ -252,11 +272,12 @@ FN(void *, libc_malloc, (unsigned long long n));   // malloc
 FN(void, libc_free, (void *ptr));                   // free
 extern "C" __attribute__((noinline)) jclass find_class(jobject lr, JNIEnv *env, const char *name) {
     LoaderRef *o = (LoaderRef *)lr;
-    unsigned long long n = libc_strlen(name);
+    const char *runtime_name = oneclient_calamus_class_name(name);
+    unsigned long long n = libc_strlen(runtime_name);
     char *buf = (char *)libc_malloc(n + 1);
     if (!buf) return 0;
 #pragma clang loop vectorize(disable) interleave(disable)
-    for (unsigned long long i = 0; i < n; i++) buf[i] = name[i] == '/' ? '.' : name[i];
+    for (unsigned long long i = 0; i < n; i++) buf[i] = runtime_name[i] == '/' ? '.' : runtime_name[i];
     buf[n] = 0;
     jstring s = (*env)->NewStringUTF(env, buf);
     libc_free(buf);
