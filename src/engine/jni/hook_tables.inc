@@ -65,6 +65,7 @@ static const NativeRef natives_WorldClient[] = {
 };
 static const NativeRef natives_Entity[] = {
     {"shouldClipLedge", "(Ljava/lang/Object;)Z"},
+    {"moveFlying", "(Ljava/lang/Object;FFF)V"},
 };
 static const NativeRef natives_EntityLivingBase[] = {
     {"moveFlying", "(Ljava/lang/Object;FFF)V"},
@@ -168,7 +169,7 @@ static const HookedClass v0_0[9] = {
     {&JIds::RenderPlayer, natives_RenderPlayer, 1, v0_0_RenderPlayer, 1},
     {&JIds::NetHandlerPlayClient, natives_NetHandlerPlayClient, 3, v0_0_NetHandlerPlayClient, 3},
     {&JIds::WorldClient, natives_WorldClient, 3, v0_0_WorldClient, 2},
-    {&JIds::Entity, natives_Entity, 1, v0_0_Entity, 1},
+    {&JIds::Entity, natives_Entity, 2, v0_0_Entity, 1},
     {&JIds::EntityLivingBase, natives_EntityLivingBase, 1, v0_0_EntityLivingBase, 1},
 };
 
@@ -270,7 +271,7 @@ static const HookedClass v0_1[9] = {
     {&JIds::RenderPlayer, natives_RenderPlayer, 1, v0_1_RenderPlayer, 1},
     {&JIds::NetHandlerPlayClient, natives_NetHandlerPlayClient, 3, v0_1_NetHandlerPlayClient, 3},
     {&JIds::WorldClient, natives_WorldClient, 3, v0_1_WorldClient, 2},
-    {&JIds::Entity, natives_Entity, 1, v0_1_Entity, 1},
+    {&JIds::Entity, natives_Entity, 2, v0_1_Entity, 1},
     {&JIds::EntityLivingBase, natives_EntityLivingBase, 1, v0_1_EntityLivingBase, 1},
 };
 
@@ -372,7 +373,7 @@ static const HookedClass v0_2[9] = {
     {&JIds::RenderPlayer, natives_RenderPlayer, 1, v0_2_RenderPlayer, 1},
     {&JIds::NetHandlerPlayClient, natives_NetHandlerPlayClient, 3, v0_2_NetHandlerPlayClient, 3},
     {&JIds::WorldClient, natives_WorldClient, 3, v0_2_WorldClient, 2},
-    {&JIds::Entity, natives_Entity, 1, v0_2_Entity, 1},
+    {&JIds::Entity, natives_Entity, 2, v0_2_Entity, 1},
     {&JIds::EntityLivingBase, natives_EntityLivingBase, 1, v0_2_EntityLivingBase, 1},
 };
 
@@ -474,7 +475,7 @@ static const HookedClass v1_0[9] = {
     {&JIds::RenderPlayer, natives_RenderPlayer, 1, v1_0_RenderPlayer, 1},
     {&JIds::NetHandlerPlayClient, natives_NetHandlerPlayClient, 3, v1_0_NetHandlerPlayClient, 3},
     {&JIds::WorldClient, natives_WorldClient, 3, v1_0_WorldClient, 2},
-    {&JIds::Entity, natives_Entity, 1, v1_0_Entity, 1},
+    {&JIds::Entity, natives_Entity, 2, v1_0_Entity, 1},
     {&JIds::EntityLivingBase, natives_EntityLivingBase, 1, v1_0_EntityLivingBase, 1},
 };
 
@@ -576,7 +577,7 @@ static const HookedClass v1_1[9] = {
     {&JIds::RenderPlayer, natives_RenderPlayer, 1, v1_1_RenderPlayer, 1},
     {&JIds::NetHandlerPlayClient, natives_NetHandlerPlayClient, 3, v1_1_NetHandlerPlayClient, 3},
     {&JIds::WorldClient, natives_WorldClient, 3, v1_1_WorldClient, 2},
-    {&JIds::Entity, natives_Entity, 1, v1_1_Entity, 1},
+    {&JIds::Entity, natives_Entity, 2, v1_1_Entity, 1},
     {&JIds::EntityLivingBase, natives_EntityLivingBase, 1, v1_1_EntityLivingBase, 1},
 };
 
@@ -678,7 +679,7 @@ static const HookedClass v1_2[9] = {
     {&JIds::RenderPlayer, natives_RenderPlayer, 1, v1_2_RenderPlayer, 1},
     {&JIds::NetHandlerPlayClient, natives_NetHandlerPlayClient, 3, v1_2_NetHandlerPlayClient, 3},
     {&JIds::WorldClient, natives_WorldClient, 3, v1_2_WorldClient, 2},
-    {&JIds::Entity, natives_Entity, 1, v1_2_Entity, 1},
+    {&JIds::Entity, natives_Entity, 2, v1_2_Entity, 1},
     {&JIds::EntityLivingBase, natives_EntityLivingBase, 1, v1_2_EntityLivingBase, 1},
 };
 

@@ -56,11 +56,22 @@ FN(int, define_class_with_natives, (JNIEnv *env, const char *name, jobject loade
 // static storage for the records of the chosen mapping (the ClassFileLoadHook reads them for as long as the hooks
 // are installed)
 static MHook g_natives[9][6];
-static MethodPat g_pats[9][3];
+static MethodPat g_pats[9][4];
 static HookEnt g_ents[32];
 static unsigned long long g_nents;
 static char g_hook_ent_text[32][3][1024];
-static char g_hook_pat_text[9][3][2][1024];
+static char g_hook_pat_text[9][4][2][1024];
+
+// In the deployed Calamus jar, EntityLivingBase's old moveEntityWithHeading
+// body is declared by its Entity superclass as C_74425583.m_52468627(FF)V.
+// That body calls C_74425583.m_66390769(FFF)V, the real moveFlying method.
+// Keep this extra record Calamus-only so the legacy hook tables and their
+// original class ownership remain untouched.
+static const char kCalamusEntityClass[] = "net/minecraft/unmapped/C_74425583";
+static const char kCalamusMoveHeading[] = "m_52468627";
+static const char kCalamusMoveHeadingDesc[] = "(FF)V";
+static const char kCalamusMoveFlying[] = "m_66390769";
+static const char kCalamusMoveFlyingDesc[] = "(FFF)V";
 
 static const char *const g_legacy_hook_classes[9] = {
     "net/minecraft/client/Minecraft",
@@ -139,7 +150,17 @@ static void build_records(JIds *ids, const HookedClass *tab) {
             g_pats[c][m] = MethodPat{pattern_name, pattern_desc, first,
                                      (unsigned long long)meth.nsites};
         }
-        rec = HookRec{ids->*hc.cls, g_natives[c], (unsigned long long)hc.nnatives, g_pats[c], (unsigned long long)hc.nmethods};
+        unsigned long long npats = (unsigned long long)hc.nmethods;
+        if (oneclient_calamus_is_active() && c == 7) {
+            HookEnt *first = &g_ents[g_nents];
+            g_ents[g_nents++] = HookEnt{kCalamusEntityClass, kCalamusMoveFlying, kCalamusMoveFlyingDesc,
+                                        INVOKE_VIRTUAL, &g_natives[c][1].ref};
+            g_pats[c][npats++] = MethodPat{kCalamusMoveHeading, kCalamusMoveHeadingDesc, first, 1};
+            slinky_logf("classhooks: Calamus movement bridge %s.%s%s -> %s.%s%s",
+                        kCalamusEntityClass, kCalamusMoveHeading, kCalamusMoveHeadingDesc,
+                        kCalamusEntityClass, kCalamusMoveFlying, kCalamusMoveFlyingDesc);
+        }
+        rec = HookRec{ids->*hc.cls, g_natives[c], (unsigned long long)hc.nnatives, g_pats[c], npats};
     }
 }
 

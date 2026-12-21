@@ -43,6 +43,10 @@ the single ingress for module tick, input, GUI, packet, and render events; the b
 second transformer or duplicate those events. On teardown it rejects new callbacks, removes the hook boundary,
 waits for in-flight callbacks to drain, and releases its class references.
 
+For movement modules, the Calamus bridge patches the actual `C_74425583.m_52468627(FF)V` body and redirects its
+`m_66390769(FFF)V` movement call into the existing `hook_move_flying` event. This keeps strafe, acceleration,
+no-slow, and related movement modules on the same event path as the supported legacy mappings.
+
 ## Injection and unload safety
 
 The existing injector remains the owner of process injection. Confirm the target is the x64 OneClient Java process and do not inject twice. The Windows injector checks the target's loaded modules first, and the DLL has a process-local instance guard as a second line of defense, so a repeated or renamed-DLL injection is rejected before a second set of JVMTI/class hooks can be installed. The backend does not call JNI from `DllMain`; worker threads obtain their own `JNIEnv*`, attach as daemon threads only when needed, and detach only if they attached themselves.

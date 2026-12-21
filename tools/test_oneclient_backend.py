@@ -7,9 +7,10 @@ import argparse
 import json
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
-from generate_oneclient_calamus_mappings import CRITICAL, generate
+from generate_oneclient_calamus_mappings import CRITICAL, class_members, generate
 
 
 def main() -> int:
@@ -25,6 +26,10 @@ def main() -> int:
     source = (args.source_root / "src" / "engine" / "runtime" / "runtime_backend.cpp").read_text(encoding="utf-8")
     init = (args.source_root / "src" / "engine" / "protected" / "init.cpp").read_text(encoding="utf-8")
     calamus = (args.source_root / "src" / "engine" / "runtime" / "oneclient_calamus_backend.cpp").read_text(encoding="utf-8")
+    hook_installer = (args.source_root / "src" / "engine" / "jni" / "hook_installer.cpp").read_text(encoding="utf-8")
+    with zipfile.ZipFile(args.jar) as archive:
+        _, _, entity_methods = class_members(archive.read("net/minecraft/unmapped/C_74425583.class"))
+        _, _, base_entity_methods = class_members(archive.read("net/minecraft/unmapped/C_42232651.class"))
     checks = [
         ("mapping manifest hash", manifest.get("jar_sha256") == current["jar_sha256"]),
         ("required mapping count", len(CRITICAL) == current["required_mappings"]),
@@ -37,6 +42,9 @@ def main() -> int:
         ("existing hook path remains singular", "single bytecode ingress" in init and
          "if (hooks_installed_) return true" in calamus),
         ("paired callback shutdown", "tick_callback_depth_" in calamus and "render_callback_depth_" in calamus),
+        ("Calamus movement bridge target", ("m_52468627", "(FF)V") in entity_methods and
+         ("m_66390769", "(FFF)V") in base_entity_methods and
+         "kCalamusMoveHeading" in hook_installer and "kCalamusMoveFlying" in hook_installer),
     ]
     failed = [name for name, passed in checks if not passed]
     for name, passed in checks:

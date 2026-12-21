@@ -108,7 +108,7 @@ bool translate_hook_member(const char *owner, const char *name, const char *desc
         if (same(runtime_owner, "net/minecraft/unmapped/C_34859172") && same(name, "func_76986_a"))
             return set_method("m_69546567", "(Lnet/minecraft/unmapped/C_23527099;DDDFF)V");
         if (same(runtime_owner, "net/minecraft/unmapped/C_74425583") && same(name, "func_70060_a"))
-            return set_method("m_52468627", "(FFF)V");
+            return set_method("m_66390769", "(FFF)V");
     }
     const auto *rows = method ? opendrip::kLegacyMethods : opendrip::kLegacyFields;
     const auto *names = method ? opendrip::kCalamusMethodNames : opendrip::kCalamusFieldNames;
