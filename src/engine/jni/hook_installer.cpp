@@ -151,10 +151,10 @@ static void build_records(JIds *ids, const HookedClass *tab) {
                                      (unsigned long long)meth.nsites};
         }
         unsigned long long npats = (unsigned long long)hc.nmethods;
-        if (oneclient_calamus_is_active() && c == 7) {
+        if (oneclient_calamus_is_active() && c == 8) {
             HookEnt *first = &g_ents[g_nents];
             g_ents[g_nents++] = HookEnt{kCalamusEntityClass, kCalamusMoveFlying, kCalamusMoveFlyingDesc,
-                                        INVOKE_VIRTUAL, &g_natives[c][1].ref};
+                                        INVOKE_VIRTUAL, &g_natives[c][0].ref};
             g_pats[c][npats++] = MethodPat{kCalamusMoveHeading, kCalamusMoveHeadingDesc, first, 1};
             slinky_logf("classhooks: Calamus movement bridge %s.%s%s -> %s.%s%s",
                         kCalamusEntityClass, kCalamusMoveHeading, kCalamusMoveHeadingDesc,

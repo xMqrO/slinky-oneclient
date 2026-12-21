@@ -37,6 +37,8 @@ def main() -> int:
         ("lifecycle state machine", all(state in source for state in
                                          ("DISABLED", "STARTING", "WAITING_FOR_JVM", "READY", "RELOADING", "STOPPING", "STOPPED", "FAILED"))),
         ("typed lookup descriptors", "struct MethodSpec" in header and "struct FieldSpec" in header),
+        ("static Calamus key methods", "is_static" in header and "GetStaticMethodID" in calamus and
+         '"m_57566831"' in calamus and '"m_48437315"' in calamus),
         ("startup resolves the dedicated backend", "g_oneclient_backend->resolve" in init and
          "g_oneclient_backend->install_hooks" in init),
         ("existing hook path remains singular", "single bytecode ingress" in init and

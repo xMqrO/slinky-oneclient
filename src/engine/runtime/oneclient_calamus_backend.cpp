@@ -22,11 +22,11 @@ const MethodSpec kMethods[] = {
     {"net/minecraft/unmapped/C_49760106", "m_33715851", "()V", RuntimeCapability::mouse, true},
     {"net/minecraft/unmapped/C_85740840", "m_30778170", "(Lnet/minecraft/unmapped/C_85125467;)V", RuntimeCapability::gui_input, true},
     {"net/minecraft/unmapped/C_67645866", "m_41805697", "()V", RuntimeCapability::controls_init, true},
-    {"net/minecraft/unmapped/C_23708450", "m_57566831", "(IZ)V", RuntimeCapability::key_set_state, true},
+    {"net/minecraft/unmapped/C_23708450", "m_57566831", "(IZ)V", RuntimeCapability::key_set_state, true, true},
     {"net/minecraft/unmapped/C_23708450", "m_70603120", "()Z", RuntimeCapability::key_is_down, true},
     {"net/minecraft/unmapped/C_23708450", "m_31350030", "()I", RuntimeCapability::key_code, true},
     {"net/minecraft/unmapped/C_23708450", "m_37810647", "()Z", RuntimeCapability::key_pressed, true},
-    {"net/minecraft/unmapped/C_23708450", "m_48437315", "(I)V", RuntimeCapability::key_tick, true},
+    {"net/minecraft/unmapped/C_23708450", "m_48437315", "(I)V", RuntimeCapability::key_tick, true, true},
 };
 
 void clear_exception(JNIEnv *env, const char *where) {
@@ -86,7 +86,8 @@ bool OneClientCalamusBackend::resolve_class(JNIEnv *env, jobject loader, jmethod
 
 bool OneClientCalamusBackend::resolve_method(JNIEnv *env, jclass owner, const MethodSpec &spec, jmethodID *out) {
     if (!env || !owner || !out) return false;
-    *out = (*env)->GetMethodID(env, owner, spec.name, spec.descriptor);
+    *out = spec.is_static ? (*env)->GetStaticMethodID(env, owner, spec.name, spec.descriptor)
+                          : (*env)->GetMethodID(env, owner, spec.name, spec.descriptor);
     if (!*out) {
         clear_exception(env, spec.name);
         fail("required method missing", spec.name);

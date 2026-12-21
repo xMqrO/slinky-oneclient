@@ -31,6 +31,7 @@ struct MethodSpec {
     const char *descriptor;
     RuntimeCapability capability;
     bool required;
+    bool is_static = false;
 };
 
 struct FieldSpec {
