@@ -3,7 +3,12 @@ project(slinky LANGUAGES C CXX)
 
 option(OPENSLINKY_ENABLE_ONECLIENT "Build and verify the OneClient Calamus runtime gate" ON)
 option(OPENSLINKY_ENABLE_RUNTIME_MAPPING_GENERATION "Regenerate the OneClient mapping manifest during the build" ON)
+option(OPENSLINKY_ENABLE_TESTS "Enable offline OneClient compatibility tests" ON)
 set(OPENSLINKY_ONECLIENT_RUNTIME_JAR "" CACHE FILEPATH "Authoritative OneClient client-intermediary.jar")
+
+if(OPENSLINKY_ENABLE_TESTS)
+    find_package(Python3 COMPONENTS Interpreter REQUIRED)
+endif()
 
 if(OPENSLINKY_ENABLE_ONECLIENT AND NOT OPENSLINKY_ONECLIENT_RUNTIME_JAR)
     if(DEFINED ENV{APPDATA})
@@ -14,12 +19,22 @@ if(OPENSLINKY_ENABLE_ONECLIENT AND NOT OPENSLINKY_ONECLIENT_RUNTIME_JAR)
     endif()
 endif()
 
+if(OPENSLINKY_ENABLE_TESTS)
+    include(CTest)
+    if(BUILD_TESTING AND OPENSLINKY_ENABLE_ONECLIENT)
+        add_test(NAME oneclient_backend_contract
+            COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_SOURCE_DIR}/tools/test_oneclient_backend.py"
+                --jar "${OPENSLINKY_ONECLIENT_RUNTIME_JAR}"
+                --manifest "${CMAKE_SOURCE_DIR}/runtime/oneclient-1.8.9-calamus-mappings.json"
+                --source-root "${CMAKE_SOURCE_DIR}")
+    endif()
+endif()
+
 if(OPENSLINKY_ENABLE_ONECLIENT)
     if(NOT OPENSLINKY_ONECLIENT_RUNTIME_JAR OR NOT EXISTS "${OPENSLINKY_ONECLIENT_RUNTIME_JAR}")
         message(FATAL_ERROR "OneClient support is enabled, but OPENSLINKY_ONECLIENT_RUNTIME_JAR does not point to client-intermediary.jar")
     endif()
     if(OPENSLINKY_ENABLE_RUNTIME_MAPPING_GENERATION)
-        find_package(Python3 COMPONENTS Interpreter REQUIRED)
         set(OPENSLINKY_MAPPING_JSON "${CMAKE_BINARY_DIR}/runtime/oneclient-1.8.9-calamus-mappings.json")
         add_custom_command(
             OUTPUT "${OPENSLINKY_MAPPING_JSON}" "${CMAKE_BINARY_DIR}/runtime/oneclient-1.8.9-calamus-mappings.tsv"
@@ -131,3 +146,5 @@ endforeach()
 
 # Reached from the DLL's own entry point; no C runtime start-up code is linked (the UCRT in the process is used)
 target_link_options(slinky PRIVATE /NODEFAULTLIB /ENTRY:DllMain /SUBSYSTEM:WINDOWS /OPT:NOREF /OPT:NOICF /ERRORLIMIT:0 /MAP)
+
+add_subdirectory(injector)
